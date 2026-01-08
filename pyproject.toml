@@ -1,0 +1,36 @@
+[project]
+name = "spotdiff-py"
+version = "0.1.0"
+description = "Detects and visualizes visual differences between two images."
+authors = [
+    { name = "Jonghyeon Park", email = "shapelayer.dev@gmail.com" }
+]
+dependencies = [
+    "opencv-python>=4.12.0.88",
+    "numpy==2.2.6",
+    "pillow>=12.1.0",
+]
+readme = "README.md"
+requires-python = ">= 3.8"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.rye]
+managed = true
+dev-dependencies = []
+
+[tool.rye.scripts]
+spotdiff = { cmd = ["python", "./src/spotdiff_bin/spotdiff"] }
+spotdiff-ui = { cmd = ["python", "-m", "spotdiff_ui.ui"] }
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/spotdiff_bin",
+    "src/spotdiff_py",
+    "src/spotdiff_ui"
+]

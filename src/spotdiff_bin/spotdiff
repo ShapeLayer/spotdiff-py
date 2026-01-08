@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+import argparse
+from pathlib import Path
+from spotdiff_py.recognition import SpotDiffRecognizer, SpotDiffRequest
+from spotdiff_py.config import Config
+
+def main():
+    parser = argparse.ArgumentParser(description="SpotDiff CLI Tool")
+    parser.add_argument("images", nargs="+", help="Path to 1 or 2 images")
+    parser.add_argument("--type", default="camera", choices=["camera", "scanner", "digital"], help="Input image type")
+    parser.add_argument("--out", help="Path to save results (if multiple pairs, numbers will be appended automatically)")
+    parser.add_argument("--first-only", action="store_true", help="Save only the first pair even if multiple pairs are found")
+    parser.add_argument("--gaussian-ksize", default="5,5", help="Gaussian blur kernel size (e.g., 5,5)")
+    parser.add_argument("--diff-threshold", type=int, default=30, help="Difference threshold")
+    parser.add_argument("--min-contour-area", type=int, default=100, help="Minimum contour area")
+    args = parser.parse_args()
+
+    input_type = args.type
+    output_path = args.out
+    save_all = not args.first_only
+    config = Config(
+        gaussian_ksize=tuple(map(int, args.gaussian_ksize.split(','))),
+        diff_threshold=args.diff_threshold,
+        min_contour_area=args.min_contour_area,
+    )
+
+    recognizer = SpotDiffRecognizer(config)
+    request = SpotDiffRequest(paths=args.images, input_type=input_type)
+
+    print(f"[*] Analyzing: {args.images}")
+    results = recognizer.run(request)
+
+    if not results:
+        print("[!] No comparison results.")
+        return
+
+    def join_bboxes(bboxes):
+        return '\n'.join([f"({x},{y},{w},{h})" for x, y, w, h in bboxes])
+
+    if not args.out:
+        print("[!] Output filename not provided. No result file will be created.")
+        for i, res in enumerate(results, start=1):
+            print(f"Pair {i}: {res.diff_count} differences")
+            print(f"Coordinates:\n{join_bboxes(res.bboxes)}")
+        return
+
+    out_base = Path(output_path)
+    if save_all and len(results) > 1:
+        stem = out_base.stem
+        suffix = out_base.suffix or ".png"
+        for i, res in enumerate(results, start=1):
+            out_path = out_base if len(results) == 1 else out_base.with_name(f"{stem}_{i}{suffix}")
+            res.save(str(out_path))
+            print(f"[+] Pair {i}: {res.diff_count} differences, saved: {out_path}")
+            print(f"Coordinates:\n{join_bboxes(res.bboxes)}")
+    else:
+        res = results[0]
+        out_path = out_base
+        res.save(str(out_path))
+        print(f"[+] {res.diff_count} differences, saved: {out_path}")
+        print(f"Coordinates:\n{join_bboxes(res.bboxes)}")
+
+if __name__ == "__main__":
+    main()
